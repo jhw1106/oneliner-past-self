@@ -32,6 +32,11 @@ function checkLine(text: string): { chars: number; bytes: number } {
   if (text.includes("\n") || text.includes("\r")) {
     abort("the line must be exactly one line");
   }
+  // The gate counts characters, so a stray control character that a
+  // terminal would swallow must not slip into the file unnoticed.
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text)) {
+    abort("the line contains a control character");
+  }
   const chars = Array.from(text).length;
   if (chars < MIN_CHARS || chars > MAX_CHARS) {
     abort(
@@ -62,6 +67,12 @@ function main(): void {
   const wanted = Buffer.from(line, "utf8");
   if (onDisk.length !== wanted.length || !onDisk.equals(wanted)) {
     abort("entry.txt on disk does not match the line byte-for-byte");
+  }
+  // A decoded comparison as well: the file must read back as the same
+  // characters, not merely the same bytes, so an encoding quirk that
+  // preserves bytes but changes a character is caught too.
+  if (onDisk.toString("utf8") !== line) {
+    abort("entry.txt on disk does not read back as the line");
   }
 
   console.log(
